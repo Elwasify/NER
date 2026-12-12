@@ -23,7 +23,7 @@ def font(path_candidates, size, fallback):
 
 root = Path(__file__).resolve().parents[1]
 logo_path = root / "public" / "ner-mark.png"
-output_path = root / "public" / "og-cover.png"
+output_path = root / "public" / "og-cover-v2.png"
 
 image = Image.new("RGB", (WIDTH, HEIGHT), BACKGROUND)
 pixels = image.load()

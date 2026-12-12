@@ -22,11 +22,13 @@ The web app lets users try NER live during project discussions. Training uses **
   - Color-coded inline entity highlights (`PER`, `ORG`, `GEO`, `GPE`, `TIM`, `ART`, `EVE`, `NAT`) and extracted entities table + raw BIO tags toggle
   - Model comparison (CRF vs BiLSTM vs DistilBERT), explicitly noting that **only CRF runs live** and **DistilBERT used a smaller subset**
   - Per-entity CRF metrics, `ner_visualizations.png`, and an explanation of why token accuracy can be misleading
-- **Backend (`api/predict.py`)**: Standalone Vercel Python serverless function loading `models/crf.crfsuite` with `pycrfsuite`. It uses NLTK sentence tokenization (`sent_tokenize`), word tokenization (`word_tokenize`), and Penn Treebank POS tagging (`pos_tag`), then applies the CRF separately to each sentence with the shared features from `features.py` (no `ner_pipeline.py` import, no `torch` or `transformers`).
+- **Backend (`api/predict.py`)**: Vercel Python function loading `models/crf.crfsuite` with `pycrfsuite`. It uses NLTK sentence and word tokenization, Penn Treebank POS tagging, and selective truecasing for sentences without internal capitalization. The truecaser's unigram and bigram statistics come from the 80% training split; a conservative fallback list handles unseen first names. The API applies the CRF sentence by sentence using shared features from `features.py`, without importing the training pipeline or its PyTorch/Transformers dependencies.
 
 ### Prediction API Input and Output
 
 - The API accepts English text only. It returns HTTP 400 with an error message when ASCII letters make up less than 70% of the letters in the input.
+- Requests are limited to 4,000 characters; oversized request bodies are rejected before JSON parsing.
+- Send `POST /api/predict` a JSON object such as `{"text":"Mona works at Microsoft in London."}`. `GET /api/predict` returns a health response.
 - Every token and entity includes zero-based `start_char` and end-exclusive `end_char` offsets into the original input string. Token rows also include `token`, `pos`, and `tag`; entity rows include `text`, `type`, `start_token`, and `end_token`.
 - Entity text is sliced from the original input, preserving punctuation and spacing. Attached possessive `"'s"` clitics stay with the preceding entity, and leading prepositions are removed from multi-token `TIM` spans.
 
@@ -42,7 +44,7 @@ python api/predict.py
 Terminal 2 (Vite React dev server on port `5173`, proxying `/api` to `http://127.0.0.1:8000`):
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -52,9 +54,13 @@ Production frontend build:
 npm run build
 ```
 
+### Deploy on Vercel
+
+Import the repository into Vercel and deploy with the checked-in `vercel.json`. It builds the Vite frontend and packages `api/predict.py` with the CRF model and English NLTK resources. The root `requirements.txt` contains inference dependencies only, and `.python-version` pins the Python runtime to 3.12. Leave `VITE_API_URL` unset for the same-origin Vercel deployment; set it only when the API is hosted on a separate origin. After deployment, open `/api/predict` to check the API health response.
+
 ### Dependencies
 
-- `requirements.txt`: Lightweight inference dependencies used by Vercel (`nltk==3.9.1`, `python-crfsuite==0.9.12`, and `regex`).
+- `requirements.txt`: Lightweight direct inference dependencies used by Vercel (`nltk==3.9.1` and `python-crfsuite==0.9.12`).
 - `requirements-train.txt`: Full training and Streamlit dependencies (`torch`, `transformers`, `accelerate`, `seqeval`, `pandas`, `matplotlib`, `seaborn`, `streamlit`, etc.).
 
 ## Training Pipeline (`ner_pipeline.py`)
@@ -89,21 +95,26 @@ python eval_crf.py --model models/crf.crfsuite
 
 ## Results
 
-The serving-path results below use the same test split. The training-path row is from the saved `metrics/crf.json` produced by `python train_crf.py`.
+The serving-path results below use the same 9,592-sentence test split as the training evaluation. Serving-path scores include NLTK tokenization and POS tagging. The selective truecaser uses casing statistics from the training split plus a conservative unseen-first-name fallback. The training-path row is from `metrics/crf.json` and evaluates gold GMB tokens and POS tags, so it is not directly comparable to the raw-text serving scores.
 
 | Run | Command | Token accuracy | Entity micro F1 | PER F1 | Shipped? |
 | --- | --- | ---: | ---: | ---: | :---: |
-| Serving-path baseline | `python eval_crf.py --model models/crf.crfsuite --baseline` | 0.9665 | 0.8111 | 0.7493 | yes |
+| Serving-path baseline | `python eval_crf.py --model models/crf.crfsuite --baseline` | 0.9665 | 0.8111 | 0.7493 | no (pre-truecase) |
+| Serving-path + selective truecaser (original casing) | `python eval_crf.py --model models/crf.crfsuite --baseline --truecase` | 0.9662 | 0.8102 | 0.7469 | yes |
+| Serving-path lowercase (without truecaser) | `python eval_crf.py --model models/crf.crfsuite --baseline --lowercase` | 0.8732 | 0.3175 | 0.1181 | no |
+| Serving-path lowercase (+ selective truecaser) | `python eval_crf.py --model models/crf.crfsuite --baseline --lowercase --truecase` | 0.9528 | 0.7663 | 0.6684 | yes |
 | Serving-path + name gazetteer | `python eval_crf.py --model models/crf.crfsuite --baseline --name-gazetteer` | 0.9654 | 0.8005 | 0.7200 | no |
 | Training-path evaluation (extended features) | historical run, model no longer in repo | 0.9717 | 0.8463 | 0.7771 | n/a |
 
-Run date: 2026-12-09. The chart is generated from the two serving-path metric files by `scripts/plot_f1.py`.
+The baseline and gazetteer evaluations were run on 2026-12-09; the truecasing evaluations were run on 2026-12-12. The chart compares the baseline with the rejected name-gazetteer variant, using `metrics/serving_crf.json` and `metrics/serving_crf_gazetteer.json` via `scripts/plot_f1.py`.
 
 ![Entity F1 by type](figures/f1_by_type.png)
 
 The optional gazetteer is an untrained post-processing layer in `gazetteer.py`: it upgrades eligible single-token GEO/GPE/ORG/ART spans to PER using the NLTK names corpus plus Latin-spelled Arabic names in `data/arabic_first_names.txt`, excluding names in `data/name_stoplist.txt`; `scripts/build_first_names.py` builds `data/first_names.txt`. It upgraded 318 gold-aligned tokens, only 23 correctly, and both entity micro F1 and PER F1 fell, so it is rejected and stays off.
 
 The shipped system is the baseline CRF with `USE_EXTENDED_FEATURES = False` and `USE_NAME_GAZETTEER = False`. A first name the model never saw in training is often labelled as a place or organization; this remains a known limitation. Arabic-script input is rejected by the English-only API, so the Arabic name list covers Latin spellings. The extended-feature serving-path row is omitted because its trained model is no longer available to reproduce; the remaining extended metrics are for the training path only.
+
+To rebuild the selective truecase lexicon after placing `ner_dataset.csv` in the repository root, run `python scripts/build_truecase_lexicon.py`. The generated lexicon is checked in, so it is not needed for normal deployment setup.
 
 ## Error analysis
 
@@ -158,8 +169,12 @@ Example predictions from the live API:
 
 ## Streamlit App (`app.py`)
 
-The original Streamlit demo is still available for local multi-model testing:
+The original Streamlit demo is available for local analysis. Install the training dependencies and spaCy English model first:
 
 ```bash
+pip install -r requirements-train.txt
+python -m spacy download en_core_web_sm
 streamlit run app.py
 ```
+
+The tracked CRF model can run in the demo. The BiLSTM and DistilBERT artifacts are generated locally by `python ner_pipeline.py`; DistilBERT fine-tuning runs only when CUDA is available.
