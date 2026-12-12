@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
 
 from features import Resources, token_features, to_crfsuite_items
 import gazetteer
+from truecase import Truecaser
 
 NLTK_DIR = ROOT / "nltk_data"
 if str(NLTK_DIR) not in nltk.data.path:
@@ -21,6 +22,7 @@ if str(NLTK_DIR) not in nltk.data.path:
 USE_EXTENDED_FEATURES = False  # set False only if serving the old model models/crf.crfsuite trained before features.py
 USE_NAME_GAZETTEER = False  # post-processing on top of the model, see gazetteer.py; enable only if eval_crf.py --name-gazetteer shows an improvement
 MAX_CHARS = 4000
+MAX_BODY_BYTES = 64 * 1024
 ENGLISH_ONLY_ERROR = (
     "This model was trained on English text only and cannot analyze this input."
 )
@@ -56,6 +58,7 @@ TAG_TO_ENTITY = {
 _tagger = None
 _resources = None
 _name_lists = None
+_truecaser = None
 
 
 def get_model_path():
@@ -82,21 +85,34 @@ def get_resources_path():
     )
 
 
+def get_truecase_path():
+    candidates = [
+        ROOT / "data" / "truecase_lexicon.json",
+        Path.cwd() / "data" / "truecase_lexicon.json",
+    ]
+    for path in candidates:
+        if path.exists():
+            return path
+    return None
+
+
 def load_resources():
-    global _tagger, _resources
+    global _tagger, _resources, _truecaser
     if _tagger is None:
         tagger = pycrfsuite.Tagger()
         tagger.open(str(get_model_path()))
         resources = Resources.load(get_resources_path()) if USE_EXTENDED_FEATURES else None
+        tc_path = get_truecase_path()
+        if tc_path is None:
+            raise FileNotFoundError("data/truecase_lexicon.json not found")
+        _truecaser = Truecaser.load(tc_path)
         _tagger = tagger
         _resources = resources
     return _tagger
 
 
-def tokenize_and_tag(text):
-    tokens = nltk.word_tokenize(text)
-    tagged = nltk.pos_tag(tokens)
-    return [w for w, _ in tagged], [p for _, p in tagged]
+def tokenize_sentence(text):
+    return nltk.word_tokenize(text)
 
 
 def locate_token_offsets(text, tokens, cursor=0):
@@ -217,6 +233,7 @@ def predict_text(text):
     global _name_lists
     tagger = load_resources()
     resources = _resources
+    truecaser = _truecaser
     sentences = nltk.sent_tokenize(text)
     if not sentences:
         return {"model": "CRF (sklearn-crfsuite)", "tokens": [], "entities": []}
@@ -227,12 +244,15 @@ def predict_text(text):
     search_cursor = 0
 
     for sentence in sentences:
-        tokens, pos_tags = tokenize_and_tag(sentence)
+        tokens = tokenize_sentence(sentence)
         if not tokens:
             continue
 
+        model_tokens = truecaser.restore(tokens) if truecaser is not None else tokens
+        pos_tags = [pos for _, pos in nltk.pos_tag(model_tokens)]
+
         token_offsets, search_cursor = locate_token_offsets(text, tokens, search_cursor)
-        sent = list(zip(tokens, pos_tags))
+        sent = list(zip(model_tokens, pos_tags))
         features = [
             token_features(sent, i, resources, extended=USE_EXTENDED_FEATURES)
             for i in range(len(sent))
@@ -241,7 +261,7 @@ def predict_text(text):
         if USE_NAME_GAZETTEER:
             if _name_lists is None:
                 _name_lists = gazetteer.load_name_lists()
-            pred_tags = gazetteer.apply_name_gazetteer(tokens, pred_tags, _name_lists)
+            pred_tags = gazetteer.apply_name_gazetteer(model_tokens, pred_tags, _name_lists)
 
         sentence_entities = merge_bio_tags(
             tokens,
@@ -306,10 +326,17 @@ class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             content_length = int(self.headers.get("Content-Length", "0"))
+            if content_length > MAX_BODY_BYTES:
+                self._send_json(413, {"error": "Request body is too large."})
+                return
             raw_body = self.rfile.read(content_length) if content_length > 0 else b""
             data = json.loads(raw_body.decode("utf-8") or "{}")
         except Exception:
             self._send_json(400, {"error": "Invalid JSON payload."})
+            return
+
+        if not isinstance(data, dict):
+            self._send_json(400, {"error": "JSON payload must be an object."})
             return
 
         text = data.get("text")

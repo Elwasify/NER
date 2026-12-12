@@ -37,6 +37,7 @@ from seqeval.metrics import classification_report, f1_score
 
 import gazetteer
 import features as F
+from truecase import Truecaser
 from train_crf import load_sentences, split_sentences, token_accuracy
 
 # Use the nltk_data folder shipped with the repo, like api/predict.py does.
@@ -79,7 +80,7 @@ def overlap(a, b):
     return max(0, min(a[1], b[1]) - max(a[0], b[0]))
 
 
-def predict_sentence(words, tagger, resources, extended, names=None):
+def predict_sentence(words, tagger, resources, extended, names=None, truecaser=None):
     """Run the serving pipeline on one gold sentence.
 
     Returns (token_spans, predicted_tags) for the NLTK tokens.
@@ -92,12 +93,13 @@ def predict_sentence(words, tagger, resources, extended, names=None):
         tokens = nltk.word_tokenize(piece)
         if not tokens:
             continue
-        pos_tags = [p for _, p in nltk.pos_tag(tokens)]
-        sent = list(zip(tokens, pos_tags))
+        model_tokens = truecaser.restore(tokens) if truecaser is not None else tokens
+        pos_tags = [p for _, p in nltk.pos_tag(model_tokens)]
+        sent = list(zip(model_tokens, pos_tags))
         feats = F.sent_to_features(sent, resources, extended)
         tags = list(tagger.tag(F.to_crfsuite_items(feats)))
         if names is not None:
-            tags = gazetteer.apply_name_gazetteer(tokens, tags, names)
+            tags = gazetteer.apply_name_gazetteer(model_tokens, tags, names)
         spans, cursor = locate_tokens(text, tokens, cursor)
         all_spans.extend(spans)
         all_tags.extend(tags)
@@ -134,6 +136,10 @@ def main():
     parser.add_argument("--out", default=None, help="metrics json path")
     parser.add_argument("--name-gazetteer", action="store_true",
                         help="apply the first-name post-processing rules")
+    parser.add_argument("--truecase", action="store_true",
+                        help="apply selective statistical truecasing to uncased sentences")
+    parser.add_argument("--lowercase", action="store_true",
+                        help="lowercase test sentences before running serving pipeline")
     args = parser.parse_args()
 
     if not os.path.exists(args.model):
@@ -149,6 +155,7 @@ def main():
         resources = F.Resources.load(res_path)
 
     names = gazetteer.load_name_lists() if args.name_gazetteer else None
+    truecaser = Truecaser.load() if args.truecase else None
 
     tagger = pycrfsuite.Tagger()
     tagger.open(args.model)
@@ -161,8 +168,8 @@ def main():
     upgrade_count = correct_upgrade_count = 0
     wrong_upgrades = []
     for n, sent in enumerate(test, start=1):
-        words = [t[0] for t in sent]
-        spans, tags = predict_sentence(words, tagger, resources, extended, names)
+        words = [t[0].lower() if args.lowercase else t[0] for t in sent]
+        spans, tags = predict_sentence(words, tagger, resources, extended, names, truecaser)
         aligned = align_to_gold(words, spans, tags)
         gold = [t[2] for t in sent]
         if names is not None:
@@ -187,6 +194,8 @@ def main():
         "model": args.model,
         "feature_set": "extended" if extended else "baseline",
         "name_gazetteer": args.name_gazetteer,
+        "truecaser": args.truecase,
+        "lowercased_input": args.lowercase,
         "test_sentences": len(test),
         "token_accuracy": token_accuracy(y_true, y_pred),
         "entity_micro_f1": f1_score(y_true, y_pred),
@@ -195,7 +204,13 @@ def main():
             for k, vals in report.items()
         },
     }
-    suffix = "_gazetteer" if args.name_gazetteer else ""
+    suffix = ""
+    if args.lowercase:
+        suffix += "_lowercase"
+    if args.truecase:
+        suffix += "_truecase"
+    if args.name_gazetteer:
+        suffix += "_gazetteer"
     out = args.out or "metrics/serving_" + Path(args.model).stem + suffix + ".json"
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
