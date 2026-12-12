@@ -77,14 +77,14 @@ export const MODEL_COMPARISON = [
   {
     name: "CRF (sklearn-crfsuite)",
     shortName: "CRF",
-    tokenAccuracy: 0.9725,
-    entityF1: 0.8493,
+    tokenAccuracy: 0.9662,
+    entityF1: 0.8102,
     baselineAcc: 0.8466,
-    note: "Full dataset (38,367 train / 9,592 test)",
+    note: "Raw-text serving path · 9,592 test sentences",
     live: true,
     subset: false,
     description:
-      "L-BFGS Conditional Random Field using context windows (-2..+2), word shape, affixes, and Penn Treebank POS tags.",
+      "Baseline L-BFGS CRF with NLTK tokenization and POS tagging plus selective truecasing.",
   },
   {
     name: "BiLSTM (PyTorch)",
@@ -124,22 +124,12 @@ export const DATASET_STATS = {
 };
 
 export const PER_ENTITY_METRICS = [
-  { type: "GPE", precision: 0.9599, recall: 0.9414, f1: 0.9505, support: 3175 },
-  { type: "TIM", precision: 0.9044, recall: 0.8649, f1: 0.8842, support: 4049 },
-  { type: "GEO", precision: 0.8653, recall: 0.901, f1: 0.8828, support: 7664 },
-  { type: "PER", precision: 0.7836, recall: 0.766, f1: 0.7747, support: 3389 },
-  { type: "ORG", precision: 0.769, recall: 0.723, f1: 0.7453, support: 3913 },
-  { type: "NAT", precision: 0.6538, recall: 0.34, f1: 0.4474, support: 50 },
-  { type: "EVE", precision: 0.5, recall: 0.2833, f1: 0.3617, support: 60 },
-  { type: "ART", precision: 0.4545, recall: 0.1744, f1: 0.2521, support: 86 },
-];
-
-export const TECH_STACK = [
-  "sklearn-crfsuite",
-  "spaCy (en_core_web_sm)",
-  "PyTorch BiLSTM",
-  "DistilBERT",
-  "React + Vite",
-  "Tailwind CSS",
-  "Vercel Serverless",
+  { type: "TIM", precision: 0.8994, recall: 0.8612, f1: 0.8799, support: 4049 },
+  { type: "GEO", precision: 0.8326, recall: 0.8925, f1: 0.8615, support: 7664 },
+  { type: "GPE", precision: 0.9348, recall: 0.7814, f1: 0.8513, support: 3175 },
+  { type: "PER", precision: 0.7564, recall: 0.7377, f1: 0.7469, support: 3389 },
+  { type: "ORG", precision: 0.6663, recall: 0.6984, f1: 0.6820, support: 3913 },
+  { type: "NAT", precision: 0.6364, recall: 0.28, f1: 0.3889, support: 50 },
+  { type: "EVE", precision: 0.4483, recall: 0.2167, f1: 0.2921, support: 60 },
+  { type: "ART", precision: 0.2979, recall: 0.1628, f1: 0.2105, support: 86 },
 ];

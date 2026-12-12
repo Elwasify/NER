@@ -15,8 +15,9 @@ export default function ModelComparison() {
             Model comparison
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-            Compare entity-level F1 and token accuracy. Only CRF runs live;
-            BiLSTM and DistilBERT results are from offline evaluation.
+            The live CRF score uses raw text with NLTK tokenization, POS tagging,
+            and selective truecasing. BiLSTM and DistilBERT scores come from
+            offline GMB evaluations on pre-tokenized data.
           </p>
         </div>
         <span className="text-xs text-zinc-500">

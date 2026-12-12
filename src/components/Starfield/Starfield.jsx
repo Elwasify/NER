@@ -35,6 +35,7 @@ export default function Starfield() {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let width = 0;
     let height = 0;
+    let dpr = 1;
     let stars = [];
     let rafId = null;
     let lastFrameTime = 0;
@@ -46,7 +47,9 @@ export default function Starfield() {
 
     function drawFrame(dt, timeSec) {
       if (!width || !height) return;
-      ctx.clearRect(0, 0, width, height);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       for (let i = 0; i < stars.length; i += 1) {
         const star = stars[i];
@@ -73,7 +76,7 @@ export default function Starfield() {
       const rect = canvas.getBoundingClientRect();
       const nextWidth = Math.max(1, Math.round(rect.width));
       const nextHeight = Math.max(1, Math.round(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
       canvas.width = Math.round(nextWidth * dpr);
       canvas.height = Math.round(nextHeight * dpr);

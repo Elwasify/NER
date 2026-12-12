@@ -130,14 +130,23 @@ export default function NerPlayground() {
         border: "border-zinc-600",
         text: "text-zinc-100",
       };
+      const entityText = sourceText.slice(entity.start_char, entity.end_char);
+      const lastSpace = entityText.lastIndexOf(" ");
+      const prefix = lastSpace >= 0 ? entityText.slice(0, lastSpace + 1) : "";
+      const tail = lastSpace >= 0 ? entityText.slice(lastSpace + 1) : entityText;
       items.push(
         <span
           key={`entity-${index}`}
           title={`${entity.type} entity`}
-          data-entity-type={entity.type}
-          className={`entity-highlight rounded-sm font-medium ${meta.bg} ${meta.text}`}
+          className={`rounded-md border px-1.5 py-0.5 font-medium [box-decoration-break:clone] ${meta.bg} ${meta.border} ${meta.text}`}
         >
-          {sourceText.slice(entity.start_char, entity.end_char)}
+          {prefix}
+          <span
+            className="entity-badge whitespace-nowrap"
+            data-entity-type={entity.type}
+          >
+            {tail}
+          </span>
         </span>,
       );
       cursor = entity.end_char;

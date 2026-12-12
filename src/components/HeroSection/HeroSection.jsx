@@ -5,6 +5,7 @@ export default function HeroSection() {
     <section className="relative max-w-6xl mx-auto overflow-hidden rounded-[28px] min-h-[280px] sm:min-h-[320px] lg:min-h-[340px] flex items-center justify-center border border-zinc-800/60 px-5 pt-9 pb-14 sm:px-10 sm:pt-12 sm:pb-20">
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/35 to-black/55" />
       <Starfield />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/85 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#C7AE6A]/50 to-transparent" />
       <div className="animate-hero-enter relative z-10 max-w-4xl text-center">
         <p className="mb-5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] sm:tracking-[0.32em] text-[#d5c28f]">

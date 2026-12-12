@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { ChevronDown, AlertTriangle, Maximize2, X } from "lucide-react";
 import { ENTITY_META, PER_ENTITY_METRICS } from "../../data/constants";
 
-const MICRO_AVG = { precision: "0.8557", recall: "0.8429", f1: "0.8493" };
-const MACRO_AVG = { precision: "0.7363", recall: "0.6243", f1: "0.6623" };
+const MICRO_AVG = { precision: "0.8126", recall: "0.8077", f1: "0.8102" };
+const MACRO_AVG = { precision: "0.6840", recall: "0.5788", f1: "0.6141" };
 const TOTAL_SUPPORT = "22,386";
 
 function CollapsibleCard({ title, subtitle, defaultOpen = false, children }) {
@@ -68,7 +68,7 @@ export default function AdvancedResults() {
           Advanced results
         </h2>
         <p className="text-sm text-zinc-400 mt-1">
-          Per-entity scores, training plots, and the CRF feature configuration.
+          Serving-path scores, training plots, and the CRF feature configuration.
         </p>
       </div>
 
@@ -88,7 +88,7 @@ export default function AdvancedResults() {
       <div className="space-y-3">
         <CollapsibleCard
           title={`Per-Entity CRF Metrics (${TOTAL_SUPPORT} Gold Entities)`}
-          subtitle={`Micro F1: ${MICRO_AVG.f1} | Macro F1: ${MACRO_AVG.f1} | 9,592 test sentences`}
+          subtitle={`Raw-text serving path · Micro F1: ${MICRO_AVG.f1} · Macro F1: ${MACRO_AVG.f1} · 9,592 test sentences`}
         >
           <div className="overflow-x-auto pt-2">
             <table className="w-full text-left text-sm">
@@ -173,7 +173,7 @@ export default function AdvancedResults() {
 
         <CollapsibleCard
           title="Training and evaluation plots"
-          subtitle="Entity distribution, sequence length, model performance, per-entity F1, confusion matrix, and support."
+          subtitle="Training-path plots on GMB gold tokens and POS tags; these are separate from the raw-text serving scores above."
         >
           <div className="space-y-3 pt-2">
             <p className="flex items-center justify-end gap-1.5 text-xs text-zinc-400">
@@ -212,12 +212,15 @@ export default function AdvancedResults() {
             </div>
             <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-4 space-y-1.5">
               <p className="font-semibold text-white">
-                Penn Treebank POS Alignment
+                Penn Treebank POS &amp; Casing
               </p>
               <p className="text-zinc-400 leading-relaxed">
-                The GMB training data uses Penn Treebank tags. Inference uses
-                NLTK <code className="text-[#d5c28f]">pos_tag</code> to keep
-                POS features consistent with training.
+                GMB uses Penn Treebank tags, so inference runs NLTK{" "}
+                <code className="text-[#d5c28f]">pos_tag</code>. The selective
+                truecaser learns unigram and bigram casing from the training
+                split, with a conservative unseen-first-name fallback. On 9,592
+                lowercase test sentences, it raises F1 from 31.75% to 76.63%;
+                normal-cased input scores 81.02%.
               </p>
             </div>
           </div>

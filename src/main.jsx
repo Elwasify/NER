@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
 
-const MINIMUM_LOADER_MS = 1600;
+const MINIMUM_LOADER_MS = 450;
 
 function AppWithInitialLoader() {
   useEffect(() => {
