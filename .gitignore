@@ -10,6 +10,4 @@ ner.csv
 node_modules/
 dist/
 .vercel/
-
-.vercel
 !models/crf.crfsuite
