@@ -66,11 +66,10 @@ export const ENTITY_META = {
 };
 
 export const EXAMPLE_SENTENCES = [
-  "Barack Obama visited Cairo in May and met officials from the United Nations.",
-  "Mona works at Microsoft in London since January.",
-  "The European Union summit in Brussels discussed climate change policies.",
-  "Google is based in Mountain View, California.",
-  "Shakespeare wrote Hamlet in the early 1600s.",
+  "Mona lives in Egypt and works at Google.",
+  "Angela Merkel met French officials in Paris on Monday.",
+  "Microsoft opened a new office in Cairo in 2019.",
+  "The United Nations sent aid to Sudan in March.",
 ];
 
 export const MODEL_COMPARISON = [

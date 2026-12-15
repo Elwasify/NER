@@ -10,6 +10,15 @@ TIME_PREPOSITIONS = frozenset({
 AMBIGUOUS_MONTHS = frozenset({"may", "march", "august"})
 
 
+# Lexicon words that are ordinary lower-case English in the middle of a sentence.
+COMMON_WORDS = frozenset({
+    "president", "prime", "king", "queen", "secretary", "states", "west",
+    "north", "united", "march"
+})
+
+TITLE_WORDS = frozenset({"president", "prime", "king", "queen", "secretary"})
+
+
 class Truecaser:
     def __init__(self, unigrams=None, bigrams=None, oov_first_names=()):
         self.unigrams = unigrams or {}
@@ -52,9 +61,26 @@ class Truecaser:
             restored[0] = tok.capitalize()
         return restored
 
+    def _restore_known_names(self, tokens):
+        """Mixed-case sentence: capitalize lower-case names such as "microsoft"."""
+        restored = list(tokens)
+        # Two-word names first ("united nations", "new york").
+        for i in range(len(tokens) - 1):
+            first, second = tokens[i], tokens[i + 1]
+            pair = f"{first} {second}"
+            if (
+                first.islower() and second.islower() and pair in self.bigrams
+                and not {first, second} & TITLE_WORDS
+            ):
+                restored[i], restored[i + 1] = self.bigrams[pair]
+        for i, tok in enumerate(tokens):
+            if restored[i] == tok and len(tok) >= 4 and tok.isalpha() and tok.islower() and tok not in COMMON_WORDS:
+                restored[i] = self.unigrams.get(tok, tok)
+        return restored
+
     def restore(self, tokens):
         if not self.needs_truecasing(tokens):
-            return self._restore_leading(tokens)
+            return self._restore_known_names(self._restore_leading(tokens))
 
         restored = list(tokens)
         i = 0
