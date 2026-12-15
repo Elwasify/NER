@@ -40,12 +40,12 @@ import features as F
 from truecase import Truecaser
 from train_crf import load_sentences, split_sentences, token_accuracy
 
-# Use the nltk_data folder shipped with the repo, like api/predict.py does.
+                                                                           
 NLTK_DIR = Path(__file__).resolve().parents[2] / "nltk_data"
 if NLTK_DIR.exists() and str(NLTK_DIR) not in nltk.data.path:
     nltk.data.path.insert(0, str(NLTK_DIR))
 
-# NLTK rewrites double quotes, so they cannot be found in the raw text as is.
+                                                                             
 QUOTE_VARIANTS = {"``": '"', "''": '"'}
 
 
@@ -55,7 +55,7 @@ def build_text_and_spans(words):
     pos = 0
     for w in words:
         spans.append((pos, pos + len(w)))
-        pos += len(w) + 1  # +1 for the space
+        pos += len(w) + 1                    
     return " ".join(words), spans
 
 
@@ -80,7 +80,7 @@ def overlap(a, b):
     return max(0, min(a[1], b[1]) - max(a[0], b[0]))
 
 
-CONTEXT_NAMES = None  # (names, seen_words) when --context-names is set
+CONTEXT_NAMES = None                                                   
 
 
 def predict_sentence(words, tagger, resources, extended, names=None, truecaser=None):
@@ -185,7 +185,7 @@ def main():
         if names is not None:
             base_spans, base_tags = predict_sentence(words, tagger, resources, extended)
             base_aligned = align_to_gold(words, base_spans, base_tags)
-            # Compare after alignment so upgrade counts use the scored gold-token sequence.
+                                                                                           
             for word, label, before, after in zip(words, gold, base_aligned, aligned):
                 if before != after and after == "B-per":
                     upgrade_count += 1

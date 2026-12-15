@@ -20,9 +20,9 @@ NLTK_DIR = ROOT / "nltk_data"
 if str(NLTK_DIR) not in nltk.data.path:
     nltk.data.path.insert(0, str(NLTK_DIR))
 
-USE_EXTENDED_FEATURES = False  # set False only if serving the old model models/crf.crfsuite trained before features.py
-USE_CONTEXT_NAMES = True  # unseen first name + person verb ("Mona works") -> PER
-USE_NAME_GAZETTEER = False  # post-processing on top of the model, see gazetteer.py; enable only if eval_crf.py --name-gazetteer shows an improvement
+USE_EXTENDED_FEATURES = False                                                                                          
+USE_CONTEXT_NAMES = True
+USE_NAME_GAZETTEER = False                                                                                                                           
 MAX_CHARS = 4000
 MAX_BODY_BYTES = 64 * 1024
 ENGLISH_ONLY_ERROR = (
