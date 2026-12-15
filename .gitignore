@@ -13,3 +13,4 @@ dist/
 !models/crf.crfsuite
 .vercel
 .env*
+.vscode/ 

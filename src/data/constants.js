@@ -66,10 +66,10 @@ export const ENTITY_META = {
 };
 
 export const EXAMPLE_SENTENCES = [
-  "Mona lives in Egypt and works at Google.",
-  "Angela Merkel met French officials in Paris on Monday.",
-  "Microsoft opened a new office in Cairo in 2019.",
+  "Barack Obama visited Cairo in May.",
   "The United Nations sent aid to Sudan in March.",
+  "Microsoft opened a new office in London in 2019.",
+  "Google is based in California.",
 ];
 
 export const MODEL_COMPARISON = [
