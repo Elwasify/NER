@@ -3,7 +3,7 @@
 Named entity recognition on the GMB corpus with a CRF model and a live web demo.
 
 Live demo: https://ner-explorer.vercel.app
-Report: see the project report PDF in this repository (NLP course project, Dr. Mohamed Gamal, December 2026)
+Report: [Project report (PDF)](docs/NER_Explorer_Report.pdf)
 
 Team: Abdallah Elwasify, Amr Mohamed, Ahmed Yosry, Abdallah Mohamed
 
@@ -43,6 +43,7 @@ The DistilBERT row uses a smaller subset and should not be ranked against the ot
 | `metrics/` | Saved evaluation results |
 | `figures/` | Plots used in the README and the report |
 | `scripts/` | Lexicon builders, plotting and error analysis |
+| `docs/` | Project report (PDF) |
 | `nltk_data/` | English NLTK resources packaged for Vercel |
 | `vercel.json` | Vercel build and function configuration |
 

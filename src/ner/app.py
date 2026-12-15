@@ -18,7 +18,7 @@ import joblib
 import spacy
 import numpy as np
 
-# Check for optional dependencies
+                                 
 try:
     import sklearn_crfsuite
 
@@ -33,23 +33,23 @@ try:
 except ImportError:
     HAS_TRANSFORMERS = False
 
-# =====================================================================
-# Configuration & Constants
-# =====================================================================
+                                                                       
+                           
+                                                                       
 MODELS_DIR = "models"
 ENTITY_COLORS = {
-    "PER": "#e45756",  # red
-    "ORG": "#4c78a8",  # blue
-    "GEO": "#54a24b",  # green
-    "GPE": "#f58518",  # orange
-    "TIM": "#72b7b2",  # teal
-    "ART": "#eeca3b",  # yellow
-    "EVE": "#b279a2",  # purple
-    "NAT": "#9d755d",  # brown
+    "PER": "#e45756",       
+    "ORG": "#4c78a8",        
+    "GEO": "#54a24b",         
+    "GPE": "#f58518",          
+    "TIM": "#72b7b2",        
+    "ART": "#eeca3b",          
+    "EVE": "#b279a2",          
+    "NAT": "#9d755d",         
 }
 ENTITY_TYPES = list(ENTITY_COLORS.keys())
 
-# Map GMB tag prefixes to display names
+                                       
 TAG_TO_ENTITY = {
     "B-per": "PER",
     "I-per": "PER",
@@ -69,19 +69,18 @@ TAG_TO_ENTITY = {
     "I-nat": "NAT",
 }
 
-# Example sentences
+                   
 EXAMPLE_SENTENCES = [
-    "Barack Obama visited Cairo in May and met officials from the United Nations.",
-    "Mona works at Microsoft in London since January.",
-    "The European Union summit in Brussels discussed climate change policies.",
-    "Google is based in Mountain View, California.",
-    "Shakespeare wrote Hamlet in the early 1600s.",
+    "Barack Obama visited Cairo in May.",
+    "The United Nations sent aid to Sudan in March.",
+    "Microsoft opened a new office in London in 2019.",
+    "Google is based in California.",
 ]
 
 
-# =====================================================================
-# CRF Feature Functions (copied from ner_pipeline.py)
-# =====================================================================
+                                                                       
+                                                     
+                                                                       
 def word_shape(w):
     s = re.sub("[A-Z]", "X", w)
     s = re.sub("[a-z]", "x", s)
@@ -104,7 +103,7 @@ def token_features(sent, i):
         "shape": word_shape(word),
         "pos": pos,
     }
-    # Context features
+                      
     for offset, name in [(-1, "prev"), (1, "next"), (-2, "prev2"), (2, "next2")]:
         j = i + offset
         if 0 <= j < len(sent):
@@ -121,9 +120,9 @@ def sent_to_features(sent):
     return [token_features(sent, i) for i in range(len(sent))]
 
 
-# =====================================================================
-# BiLSTM Model Architecture (copied from ner_pipeline.py)
-# =====================================================================
+                                                                       
+                                                         
+                                                                       
 class BiLSTM(nn.Module):
     def __init__(self, vocab_size, tagset_size, embedding_dim, hidden_dim):
         super(BiLSTM, self).__init__()
@@ -150,9 +149,9 @@ def pad_sequence(seq, maxlen, value=0):
     return (seq + [value] * maxlen)[:maxlen]
 
 
-# =====================================================================
-# Model Loading Functions (cached)
-# =====================================================================
+                                                                       
+                                  
+                                                                       
 @st.cache_resource
 def load_spacy():
     """Load spaCy model for tokenization and POS tagging."""
@@ -234,7 +233,7 @@ def load_distilbert_model():
         model.to(device)
         model.eval()
 
-        # Get id2label from model config
+                                        
         id2label = model.config.id2label
 
         return {
@@ -247,9 +246,9 @@ def load_distilbert_model():
         return None, None, f"Failed to load DistilBERT model: {e}"
 
 
-# =====================================================================
-# Entity Extraction & Merging Functions
-# =====================================================================
+                                                                       
+                                       
+                                                                       
 def merge_bio_tags(tokens, tags):
     """Merge B-/I- tags into complete entities."""
     entities = []
@@ -276,7 +275,7 @@ def merge_bio_tags(tokens, tags):
                 current_entity["text"] += " " + token
                 current_entity["end_token"] = i
             else:
-                # Type mismatch, start new entity
+                                                 
                 entities.append(current_entity)
                 current_entity = {
                     "text": token,
@@ -300,7 +299,7 @@ def highlight_entities(tokens, entities):
     if not entities:
         return " ".join(tokens)
 
-    # Build entity spans by token index
+                                       
     entity_by_start = {e["start_token"]: e for e in entities}
     entity_by_end = {e["end_token"]: e for e in entities}
 
@@ -321,9 +320,9 @@ def highlight_entities(tokens, entities):
     return " ".join(html_parts)
 
 
-# =====================================================================
-# Prediction Functions for Each Model
-# =====================================================================
+                                                                       
+                                     
+                                                                       
 def predict_crf(text, crf_model, nlp):
     """Predict entities using CRF model."""
     doc = nlp(text)
@@ -350,7 +349,7 @@ def predict_bilstm(text, bilstm_data, nlp):
     tokens = [token.text for token in doc]
     pos_tags = [token.pos_ for token in doc]
 
-    # Convert to word IDs
+                         
     word_ids = [word2idx.get(w, 1) for w in tokens]
     padded = pad_sequence(word_ids, MAXLEN)
     tensor = torch.tensor([padded], dtype=torch.long).to(device)
@@ -371,7 +370,7 @@ def predict_distilbert(text, bert_data):
     id2label = bert_data["id2label"]
     device = bert_data["device"]
 
-    # Tokenize with word alignment
+                                  
     encoding = tokenizer(
         text,
         truncation=True,
@@ -380,7 +379,7 @@ def predict_distilbert(text, bert_data):
         return_offsets_mapping=True,
     )
 
-    # Get word_ids for alignment
+                                
     word_ids = encoding.word_ids()
     input_ids = encoding["input_ids"].to(device)
     attention_mask = encoding["attention_mask"].to(device)
@@ -389,29 +388,29 @@ def predict_distilbert(text, bert_data):
         outputs = model(input_ids=input_ids, attention_mask=attention_mask)
         preds = torch.argmax(outputs.logits, dim=2)[0].cpu().numpy()
 
-    # Map subword predictions back to words
+                                           
     word_preds = {}
     for idx, word_id in enumerate(word_ids):
         if word_id is not None:
             if word_id not in word_preds:
                 word_preds[word_id] = preds[idx]
 
-    # Get words from tokenizer
+                              
     words = []
     for word_id in sorted(word_preds.keys()):
-        # Reconstruct word from subwords
+                                        
         word_tokens = []
         for idx, w_id in enumerate(word_ids):
             if w_id == word_id:
                 word_tokens.append(tokenizer.decode(input_ids[0][idx]).strip())
         words.append("".join(word_tokens))
 
-    # Fallback: use spaCy tokens
+                                
     nlp = load_spacy()
     if nlp:
         doc = nlp(text)
         tokens = [token.text for token in doc]
-        # Align predictions to spaCy tokens
+                                           
         pred_tags = []
         for i in range(len(tokens)):
             if i in word_preds:
@@ -420,15 +419,15 @@ def predict_distilbert(text, bert_data):
                 pred_tags.append("O")
         return tokens, pred_tags
 
-    # Ultimate fallback
+                       
     tokens = text.split()
     pred_tags = ["O"] * len(tokens)
     return tokens, pred_tags
 
 
-# =====================================================================
-# Streamlit App
-# =====================================================================
+                                                                       
+               
+                                                                       
 def main():
     st.set_page_config(
         page_title="NER Demo",
@@ -440,15 +439,15 @@ def main():
     st.title("🔍 Named Entity Recognition Demo")
     st.markdown("Extract entities from text using trained NER models.")
 
-    # Load spaCy
+                
     nlp = load_spacy()
     if nlp is None:
         st.stop()
 
-    # Check available models
+                            
     models_info = {}
 
-    # CRF
+         
     crf_model, crf_error = load_crf_model()
     if crf_model and HAS_CRF:
         models_info["CRF"] = {"load_func": lambda: crf_model, "error": None}
@@ -458,14 +457,14 @@ def main():
             "error": crf_error or "sklearn-crfsuite not installed",
         }
 
-    # BiLSTM
+            
     bilstm_data, bilstm_error = load_bilstm_model()
     if bilstm_data:
         models_info["BiLSTM"] = {"load_func": lambda: bilstm_data, "error": None}
     else:
         models_info["BiLSTM"] = {"load_func": None, "error": bilstm_error}
 
-    # DistilBERT
+                
     bert_data, bert_error = load_distilbert_model()
     if bert_data and HAS_TRANSFORMERS:
         models_info["DistilBERT"] = {"load_func": lambda: bert_data, "error": None}
@@ -475,7 +474,7 @@ def main():
             "error": bert_error or "transformers not installed",
         }
 
-    # Sidebar - Model Selection
+                               
     st.sidebar.header("Model Selection")
 
     available_models = [name for name, info in models_info.items() if info["load_func"]]
@@ -492,7 +491,7 @@ def main():
         )
         st.stop()
 
-    # Default to BiLSTM if available, else first available
+                                                          
     default_model = "BiLSTM" if "BiLSTM" in available_models else available_models[0]
 
     selected_model = st.sidebar.selectbox(
@@ -502,14 +501,14 @@ def main():
         help="Select which NER model to use for prediction",
     )
 
-    # Show unavailable models with reasons
+                                          
     if unavailable_models:
         st.sidebar.markdown("---")
         st.sidebar.markdown("**Unavailable models:**")
         for name in unavailable_models:
             st.sidebar.caption(f"❌ {name}: {models_info[name]['error']}")
 
-    # Model info
+                
     model_descriptions = {
         "CRF": "Conditional Random Field with hand-crafted features (word, POS, shape, context). Fast, runs on CPU.",
         "BiLSTM": "Bidirectional LSTM with word embeddings. Trained on full dataset. Runs on CPU/GPU.",
@@ -517,22 +516,22 @@ def main():
     }
     st.sidebar.info(model_descriptions.get(selected_model, ""))
 
-    # Tabs
+          
     tab1, tab2 = st.tabs(["🔍 Analyze Text", "📊 Model Results"])
 
-    # =====================================================================
-    # Tab 1: Analyze Text
-    # =====================================================================
+                                                                           
+                         
+                                                                           
     with tab1:
         col1, col2 = st.columns([3, 1])
 
         with col1:
-            # Example sentences button
+                                      
             if st.button("📝 Fill Example", use_container_width=True):
                 st.session_state["input_text"] = EXAMPLE_SENTENCES[0]
                 st.rerun()
 
-            # Text input
+                        
             input_text = st.text_area(
                 "Enter English text:",
                 value=st.session_state.get("input_text", ""),
@@ -546,14 +545,14 @@ def main():
             )
 
         with col2:
-            # Color legend
+                          
             st.markdown("### Entity Colors")
             legend_html = ""
             for ent_type, color in ENTITY_COLORS.items():
                 legend_html += f'<div style="margin: 4px 0;"><span style="background-color: {color}; color: white; padding: 2px 8px; border-radius: 3px; font-size: 0.85em;">{ent_type}</span></div>'
             st.markdown(legend_html, unsafe_allow_html=True)
 
-        # Run analysis
+                      
         if analyze_button and input_text.strip():
             with st.spinner(f"Running {selected_model}..."):
                 try:
@@ -564,10 +563,10 @@ def main():
                     elif selected_model == "DistilBERT":
                         tokens, pred_tags = predict_distilbert(input_text, bert_data)
 
-                    # Merge B-/I- tags into entities
+                                                    
                     entities = merge_bio_tags(tokens, pred_tags)
 
-                    # Display highlighted text
+                                              
                     st.markdown("### Highlighted Text")
                     highlighted = highlight_entities(tokens, entities)
                     st.markdown(
@@ -575,7 +574,7 @@ def main():
                         unsafe_allow_html=True,
                     )
 
-                    # Display entities table
+                                            
                     st.markdown("### Entities Found")
                     if entities:
                         df_entities = pd.DataFrame(entities)
@@ -593,7 +592,7 @@ def main():
                     else:
                         st.info("No entities found.")
 
-                    # Show raw tags for debugging
+                                                 
                     with st.expander("Show raw token tags"):
                         tag_df = pd.DataFrame({"Token": tokens, "Tag": pred_tags})
                         st.dataframe(tag_df, use_container_width=True, hide_index=True)
@@ -605,13 +604,13 @@ def main():
         elif analyze_button:
             st.warning("Please enter some text to analyze.")
 
-    # =====================================================================
-    # Tab 2: Model Results
-    # =====================================================================
+                                                                           
+                          
+                                                                           
     with tab2:
         st.header("Model Comparison & Visualizations")
 
-        # Load comparison table
+                               
         comparison_path = "src/ner/results/model_comparison.csv"
         if os.path.exists(comparison_path):
             try:
@@ -625,7 +624,7 @@ def main():
                 "Comparison table not found. Run `python ner_pipeline.py` to generate it."
             )
 
-        # Load visualizations
+                             
         viz_path = "src/ner/results/ner_visualizations.png"
         if os.path.exists(viz_path):
             st.subheader("Visualizations")
@@ -635,7 +634,7 @@ def main():
                 "Visualizations not found. Run `python ner_pipeline.py` to generate them."
             )
 
-        # Explanation
+                     
         st.markdown("---")
         st.subheader("Why Entity-Level F1 Matters More Than Accuracy")
         st.markdown("""

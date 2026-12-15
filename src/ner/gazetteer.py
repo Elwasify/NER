@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NAMES_PATH = ROOT / "data" / "first_names.txt"
 STOPLIST_PATH = ROOT / "data" / "name_stoplist.txt"
 
-# Entity types the model may have used for a name it did not know.
+                                                                  
 UPGRADABLE_TYPES = {"geo", "gpe", "org", "art"}
 MIN_LENGTH = 3
 
@@ -85,7 +85,7 @@ def apply_name_gazetteer(tokens, tags, names):
     return new_tags
 
 
-# Verbs that, right after a first name, show it refers to a person.
+                                                                   
 PERSON_VERBS = frozenset({"works", "lives", "studies", "teaches"})
 
 

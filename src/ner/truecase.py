@@ -10,7 +10,7 @@ TIME_PREPOSITIONS = frozenset({
 AMBIGUOUS_MONTHS = frozenset({"may", "march", "august"})
 
 
-# Lexicon words that are ordinary lower-case English in the middle of a sentence.
+                                                                                 
 COMMON_WORDS = frozenset({
     "president", "prime", "king", "queen", "secretary", "states", "west",
     "north", "united", "march"
@@ -64,7 +64,7 @@ class Truecaser:
     def _restore_known_names(self, tokens):
         """Mixed-case sentence: capitalize lower-case names such as "microsoft"."""
         restored = list(tokens)
-        # Two-word names first ("united nations", "new york").
+                                                              
         for i in range(len(tokens) - 1):
             first, second = tokens[i], tokens[i + 1]
             pair = f"{first} {second}"

@@ -131,7 +131,7 @@ def main():
     X_train = featurize_train(train, extended)
     y_train = [labels_of(s) for s in train]
 
-    # Final lists for the test set and for serving: built from ALL train data.
+                                                                              
     resources = F.build_resources(train) if extended else F.Resources()
     X_test = featurize_eval(test, resources, extended)
     y_test = [labels_of(s) for s in test]
@@ -145,7 +145,7 @@ def main():
         c2=0.1,
         max_iterations=100,
         all_possible_transitions=True,
-        model_filename=out,  # sklearn-crfsuite writes the file pycrfsuite reads
+        model_filename=out,                                                     
         verbose=False,
     )
 
@@ -159,7 +159,7 @@ def main():
         resources.save(resources_path)
         print(f"Gazetteer/vocab saved to {resources_path}")
 
-    # Newer sklearn-crfsuite versions may return arrays; seqeval needs lists of str.
+                                                                                    
     y_pred = [[str(t) for t in seq] for seq in crf.predict(X_test)]
     report = classification_report(y_test, y_pred, output_dict=True, digits=4)
     metrics = {
