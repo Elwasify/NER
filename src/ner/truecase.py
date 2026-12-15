@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 LEXICON_PATH = ROOT / "data" / "truecase_lexicon.json"
 
 TIME_PREPOSITIONS = frozenset({

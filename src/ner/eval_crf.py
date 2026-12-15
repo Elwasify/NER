@@ -41,7 +41,7 @@ from truecase import Truecaser
 from train_crf import load_sentences, split_sentences, token_accuracy
 
 # Use the nltk_data folder shipped with the repo, like api/predict.py does.
-NLTK_DIR = Path(__file__).resolve().parent / "nltk_data"
+NLTK_DIR = Path(__file__).resolve().parents[2] / "nltk_data"
 if NLTK_DIR.exists() and str(NLTK_DIR) not in nltk.data.path:
     nltk.data.path.insert(0, str(NLTK_DIR))
 
@@ -80,6 +80,9 @@ def overlap(a, b):
     return max(0, min(a[1], b[1]) - max(a[0], b[0]))
 
 
+CONTEXT_NAMES = None  # (names, seen_words) when --context-names is set
+
+
 def predict_sentence(words, tagger, resources, extended, names=None, truecaser=None):
     """Run the serving pipeline on one gold sentence.
 
@@ -98,6 +101,8 @@ def predict_sentence(words, tagger, resources, extended, names=None, truecaser=N
         sent = list(zip(model_tokens, pos_tags))
         feats = F.sent_to_features(sent, resources, extended)
         tags = list(tagger.tag(F.to_crfsuite_items(feats)))
+        if CONTEXT_NAMES is not None:
+            tags = gazetteer.apply_context_names(model_tokens, tags, *CONTEXT_NAMES)
         if names is not None:
             tags = gazetteer.apply_name_gazetteer(model_tokens, tags, names)
         spans, cursor = locate_tokens(text, tokens, cursor)
@@ -136,6 +141,8 @@ def main():
     parser.add_argument("--out", default=None, help="metrics json path")
     parser.add_argument("--name-gazetteer", action="store_true",
                         help="apply the first-name post-processing rules")
+    parser.add_argument("--context-names", action="store_true",
+                        help="apply the narrow unseen-name + person-verb rule")
     parser.add_argument("--truecase", action="store_true",
                         help="apply selective statistical truecasing to uncased sentences")
     parser.add_argument("--lowercase", action="store_true",
@@ -156,6 +163,9 @@ def main():
 
     names = gazetteer.load_name_lists() if args.name_gazetteer else None
     truecaser = Truecaser.load() if args.truecase else None
+    if args.context_names:
+        global CONTEXT_NAMES
+        CONTEXT_NAMES = (gazetteer.load_name_lists(), Truecaser.load().unigrams)
 
     tagger = pycrfsuite.Tagger()
     tagger.open(args.model)
@@ -195,6 +205,7 @@ def main():
         "feature_set": "extended" if extended else "baseline",
         "name_gazetteer": args.name_gazetteer,
         "truecaser": args.truecase,
+        "context_names": args.context_names,
         "lowercased_input": args.lowercase,
         "test_sentences": len(test),
         "token_accuracy": token_accuracy(y_true, y_pred),
@@ -211,6 +222,8 @@ def main():
         suffix += "_truecase"
     if args.name_gazetteer:
         suffix += "_gazetteer"
+    if args.context_names:
+        suffix += "_context_names"
     out = args.out or "metrics/serving_" + Path(args.model).stem + suffix + ".json"
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

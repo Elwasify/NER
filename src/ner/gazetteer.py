@@ -25,7 +25,7 @@ not leak the test set. Whether the rule helps is measured with
 
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 NAMES_PATH = ROOT / "data" / "first_names.txt"
 STOPLIST_PATH = ROOT / "data" / "name_stoplist.txt"
 
@@ -81,5 +81,30 @@ def apply_name_gazetteer(tokens, tags, names):
     new_tags = list(tags)
     for i, token in enumerate(tokens):
         if can_upgrade(token, tags, i, names):
+            new_tags[i] = "B-per"
+    return new_tags
+
+
+# Verbs that, right after a first name, show it refers to a person.
+PERSON_VERBS = frozenset({"works", "lives", "studies", "teaches"})
+
+
+def apply_context_names(tokens, tags, names, seen_words):
+    """Narrow rule: relabel an unseen first name followed by a person verb.
+
+    Unlike apply_name_gazetteer, all of these must hold: the word never
+    appeared in the training data, it is a known first name, and the next
+    word is in PERSON_VERBS.
+    """
+    new_tags = list(tags)
+    for i, token in enumerate(tokens[:-1]):
+        if tokens[i + 1].lower() not in PERSON_VERBS:
+            continue
+        low = token.lower()
+        if low in seen_words or low not in names:
+            continue
+        if len(token) < MIN_LENGTH or not token.istitle():
+            continue
+        if tags[i] == "O" or can_upgrade(token, tags, i, names):
             new_tags[i] = "B-per"
     return new_tags

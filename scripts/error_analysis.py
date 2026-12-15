@@ -9,7 +9,7 @@ import pycrfsuite
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "src" / "ner"))
 
 from eval_crf import align_to_gold, build_text_and_spans, predict_sentence
 from train_crf import load_sentences, split_sentences

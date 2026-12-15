@@ -638,7 +638,7 @@ print(comparison.to_string(index=False))
 print(f"\nNOTE: BiLSTM was trained on {bilstm_note.lower()}.")
 
 # Save comparison (with numeric values for CSV, N/A as strings)
-comparison.to_csv("model_comparison.csv", index=False)
+comparison.to_csv("src/ner/results/model_comparison.csv", index=False)
 
 # =====================================================================
 # VISUALIZATIONS
@@ -761,7 +761,7 @@ for i, v in enumerate(support):
     ax.text(v + 10, i, str(v), va="center")
 
 plt.tight_layout()
-plt.savefig("ner_visualizations.png", dpi=150, bbox_inches="tight")
+plt.savefig("src/ner/results/ner_visualizations.png", dpi=150, bbox_inches="tight")
 print("Visualizations saved to ner_visualizations.png")
 
 # =====================================================================

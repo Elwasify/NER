@@ -8,8 +8,9 @@ import nltk
 import pycrfsuite
 
 ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+NER_DIR = ROOT / "src" / "ner"
+if str(NER_DIR) not in sys.path:
+    sys.path.insert(0, str(NER_DIR))
 
 from features import Resources, token_features, to_crfsuite_items
 import gazetteer
@@ -20,6 +21,7 @@ if str(NLTK_DIR) not in nltk.data.path:
     nltk.data.path.insert(0, str(NLTK_DIR))
 
 USE_EXTENDED_FEATURES = False  # set False only if serving the old model models/crf.crfsuite trained before features.py
+USE_CONTEXT_NAMES = True  # unseen first name + person verb ("Mona works") -> PER
 USE_NAME_GAZETTEER = False  # post-processing on top of the model, see gazetteer.py; enable only if eval_crf.py --name-gazetteer shows an improvement
 MAX_CHARS = 4000
 MAX_BODY_BYTES = 64 * 1024
@@ -258,9 +260,13 @@ def predict_text(text):
             for i in range(len(sent))
         ]
         pred_tags = list(tagger.tag(to_crfsuite_items(features)))
+        if (USE_NAME_GAZETTEER or USE_CONTEXT_NAMES) and _name_lists is None:
+            _name_lists = gazetteer.load_name_lists()
+        if USE_CONTEXT_NAMES:
+            pred_tags = gazetteer.apply_context_names(
+                model_tokens, pred_tags, _name_lists, truecaser.unigrams
+            )
         if USE_NAME_GAZETTEER:
-            if _name_lists is None:
-                _name_lists = gazetteer.load_name_lists()
             pred_tags = gazetteer.apply_name_gazetteer(model_tokens, pred_tags, _name_lists)
 
         sentence_entities = merge_bio_tags(

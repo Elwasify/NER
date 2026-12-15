@@ -612,7 +612,7 @@ def main():
         st.header("Model Comparison & Visualizations")
 
         # Load comparison table
-        comparison_path = "model_comparison.csv"
+        comparison_path = "src/ner/results/model_comparison.csv"
         if os.path.exists(comparison_path):
             try:
                 comparison_df = pd.read_csv(comparison_path)
@@ -626,7 +626,7 @@ def main():
             )
 
         # Load visualizations
-        viz_path = "ner_visualizations.png"
+        viz_path = "src/ner/results/ner_visualizations.png"
         if os.path.exists(viz_path):
             st.subheader("Visualizations")
             st.image(viz_path, use_container_width=True)

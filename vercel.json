@@ -5,8 +5,8 @@
   "outputDirectory": "dist",
   "functions": {
     "api/predict.py": {
-      "includeFiles": "{models/crf.crfsuite,features.py,gazetteer.py,truecase.py,data/truecase_lexicon.json,data/first_names.txt,data/name_stoplist.txt,nltk_data/**}",
-      "excludeFiles": "{src/**,public/**,node_modules/**,dist/**}"
+      "includeFiles": "{models/crf.crfsuite,src/ner/features.py,src/ner/gazetteer.py,src/ner/truecase.py,data/truecase_lexicon.json,data/first_names.txt,data/name_stoplist.txt,nltk_data/**}",
+      "excludeFiles": "{src/components/**,src/data/**,src/*.jsx,src/index.css,public/**,node_modules/**,dist/**}"
     }
   },
   "rewrites": [
