@@ -1,180 +1,204 @@
-# NER Pipeline & Live Web Demo (GMB Corpus)
+# NER Explorer
 
-This project implements a Named Entity Recognition (NER) pipeline on the Annotated Corpus for NER (built from the Groningen Meaning Bank / GMB corpus), along with a **React + Vite + Tailwind CSS** web application and a **Python serverless API** (`api/predict.py`) ready for deployment on Vercel.
+Named entity recognition on the GMB corpus with a CRF model and a live web demo.
 
-**Live site:** [NER Explorer](https://ner-explorer.vercel.app)
+Live demo: https://ner-explorer.vercel.app
+Report: see the project report PDF in this repository (NLP course project, Dr. Mohamed Gamal, December 2026)
+
+Team: Abdallah Elwasify, Amr Mohamed, Ahmed Yosry, Abdallah Mohamed
+
+## Overview
+
+NER Explorer reads English text and marks eight entity types: person (PER), organization (ORG), geographical location (GEO), geopolitical entity (GPE), time (TIM), artifact (ART), event (EVE) and natural phenomenon (NAT).
+
+Three models were compared on the same split. Only the CRF runs live, because it is small, needs no PyTorch and fits in a serverless function.
+
+| Model | Token accuracy | Entity micro F1 | Setup | Live |
+| --- | --- | --- | --- | --- |
+| CRF (sklearn-crfsuite) | 0.9662 | 0.8102 | Serving path, 9,592 test sentences | Yes |
+| BiLSTM (PyTorch) | 0.9629 | 0.7842 | 100d embeddings, 128 hidden units, 0.3 dropout, 5 epochs | No |
+| DistilBERT-base-cased | 0.9592 | 0.7757 | Subset: 5K train, 1K test, 1 epoch | No |
+
+The DistilBERT row uses a smaller subset and should not be ranked against the other two. The CRF row uses NLTK tokenization and POS tagging on raw text, so it reflects what the live demo does.
 
 ## Dataset
 
-- **Source**: `ner_dataset.csv` (GMB / Entity Annotated Corpus)
-- **Size**: 47,959 sentences, 1,048,575 tokens (80/20 sentence-level split: 38,367 train / 9,592 test, `random_state=42`)
-- **Columns**: `Sentence #`, `Word`, `POS`, `Tag`
-- **Entity Types**: `geo`, `gpe`, `per`, `org`, `tim`, `art`, `eve`, `nat` (8 types with `B-`/`I-` BIO prefixes + `O`)
-- **Encoding**: `latin1`
-- **Padding**: 99th percentile sentence length (`MAXLEN=43`) for BiLSTM
+- Source: Kaggle, Annotated Corpus for Named Entity Recognition (built from the Groningen Meaning Bank), file `ner_dataset.csv`
+- Size: 47,959 sentences and 1,048,575 tokens
+- Split: 80/20 by sentence, 38,367 train and 9,592 test, `random_state=42`
+- Columns: Sentence #, Word, POS, Tag (latin1 encoding)
+- Tags: geo, gpe, per, org, tim, art, eve, nat with B- and I- prefixes, plus O
+- BiLSTM padding: 43 tokens (99th percentile of sentence length)
 
-## Live Web App (React + Vite + Tailwind + Vercel Python API)
+`ner_dataset.csv` is gitignored. Place it in the repository root before running training or evaluation.
 
-The web app lets users try NER live during project discussions. Training uses **sklearn-crfsuite**; the API loads the saved CRF model with **python-crfsuite (`pycrfsuite`)**:
+## Repository layout
 
-- **Frontend (`src/`)**: React + Vite + Tailwind CSS (`.jsx` components under `src/components/`)
-  - Interactive text box with clickable example sentences, loading/empty/error states
-  - Color-coded inline entity highlights (`PER`, `ORG`, `GEO`, `GPE`, `TIM`, `ART`, `EVE`, `NAT`) and extracted entities table + raw BIO tags toggle
-  - Model comparison (CRF vs BiLSTM vs DistilBERT), explicitly noting that **only CRF runs live** and **DistilBERT used a smaller subset**
-  - Per-entity CRF metrics, `src/ner/results/ner_visualizations.png`, and an explanation of why token accuracy can be misleading
-- **Backend (`api/predict.py`)**: Vercel Python function loading `models/crf.crfsuite` with `pycrfsuite`. It uses NLTK sentence and word tokenization, Penn Treebank POS tagging, and selective truecasing for sentences without internal capitalization. The truecaser's unigram and bigram statistics come from the 80% training split; a conservative fallback list handles unseen first names. The API applies the CRF sentence by sentence using shared features from `src/ner/features.py`, without importing the training pipeline or its PyTorch/Transformers dependencies.
+| Path | Content |
+| --- | --- |
+| `src/` | React components and the Python package in `src/ner/` |
+| `api/predict.py` | Vercel Python function that serves the CRF |
+| `models/` | Trained CRF model (`crf.crfsuite`) |
+| `data/` | Truecase lexicon and name lists |
+| `metrics/` | Saved evaluation results |
+| `figures/` | Plots used in the README and the report |
+| `scripts/` | Lexicon builders, plotting and error analysis |
+| `nltk_data/` | English NLTK resources packaged for Vercel |
+| `vercel.json` | Vercel build and function configuration |
 
-### Prediction API Input and Output
+## Run locally
 
-- The API accepts English text only. It returns HTTP 400 with an error message when ASCII letters make up less than 70% of the letters in the input.
-- Requests are limited to 4,000 characters; oversized request bodies are rejected before JSON parsing.
-- Send `POST /api/predict` a JSON object such as `{"text":"Mona works at Microsoft in London."}`. `GET /api/predict` returns a health response.
-- Every token and entity includes zero-based `start_char` and end-exclusive `end_char` offsets into the original input string. Token rows also include `token`, `pos`, and `tag`; entity rows include `text`, `type`, `start_token`, and `end_token`.
-- Entity text is sliced from the original input, preserving punctuation and spacing. Attached possessive `"'s"` clitics stay with the preceding entity, and leading prepositions are removed from multi-token `TIM` spans.
-
-### Running the Web App Locally
-
-Terminal 1 (Python CRF API on port `8000`):
+Terminal 1, Python API on port 8000:
 
 ```bash
 pip install -r requirements.txt
 python api/predict.py
 ```
 
-Terminal 2 (Vite React dev server on port `5173`, proxying `/api` to `http://127.0.0.1:8000`):
+Terminal 2, front end on port 5173 (proxies `/api` to port 8000):
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Production frontend build:
+Production build:
 
 ```bash
 npm run build
 ```
 
-### Deploy on Vercel
+## API
 
-Import the repository into Vercel and deploy with the checked-in `vercel.json`. It builds the Vite frontend and packages `api/predict.py` with the CRF model and English NLTK resources. The root `requirements.txt` contains inference dependencies only, and `.python-version` pins the Python runtime to 3.12. Leave `VITE_API_URL` unset for the same-origin Vercel deployment; set it only when the API is hosted on a separate origin. After deployment, open `/api/predict` to check the API health response.
+`POST /api/predict` with a JSON body:
 
-### Dependencies
-
-- `requirements.txt`: Lightweight direct inference dependencies used by Vercel (`nltk==3.9.1` and `python-crfsuite==0.9.12`).
-- `requirements-train.txt`: Full training and Streamlit dependencies (`torch`, `transformers`, `accelerate`, `seqeval`, `pandas`, `matplotlib`, `seaborn`, `streamlit`, etc.).
-
-## Training Pipeline (`src/ner/ner_pipeline.py`)
-
-At the top of `src/ner/ner_pipeline.py`:
-
-```python
-USE_FULL_DATA_FOR_NN = True
+```json
+{"text": "Microsoft opened a new office in London in 2019."}
 ```
 
-Install training dependencies and run:
+`GET /api/predict` returns a health response.
+
+- English text only. Input is rejected with HTTP 400 when ASCII letters are under 70% of the letters.
+- Maximum 4,000 characters. Larger bodies are rejected before JSON parsing.
+- Every token and entity has zero-based `start_char` and end-exclusive `end_char` offsets into the original string.
+- Token rows contain `token`, `pos`, `tag`. Entity rows contain `text`, `type`, `start_token`, `end_token`.
+- Entity text is sliced from the original input. A possessive `'s` stays with the preceding entity, and leading prepositions are removed from multi-token TIM spans.
+
+## Serving pipeline
+
+1. NLTK `word_tokenize` and `pos_tag` produce tokens and Penn Treebank tags.
+2. A selective truecaser restores capital letters in sentences with no internal capitalization, using casing counts from the training split.
+3. The CRF predicts BIO tags sentence by sentence using the shared features in `src/ner/features.py`.
+4. BIO tags are merged into entity spans and mapped back to the original text.
+
+## Try these sentences
+
+The demo shows four example sentences you can click:
+
+- Barack Obama visited Cairo in May.
+- The United Nations sent aid to Sudan in March.
+- Microsoft opened a new office in London in 2019.
+- Google is based in California.
+
+## Evaluation
+
+Headline metric: strict entity micro F1 (span and type must both match), computed with seqeval. Token accuracy is reported for reference only, because predicting O everywhere already scores 0.8466.
+
+| Type | Precision | Recall | F1 | Support |
+| --- | --- | --- | --- | --- |
+| TIM | 0.8994 | 0.8612 | 0.8799 | 4,049 |
+| GEO | 0.8326 | 0.8925 | 0.8615 | 7,664 |
+| GPE | 0.9348 | 0.7814 | 0.8513 | 3,175 |
+| PER | 0.7564 | 0.7377 | 0.7469 | 3,389 |
+| ORG | 0.6663 | 0.6984 | 0.6820 | 3,913 |
+| NAT | 0.6364 | 0.2800 | 0.3889 | 50 |
+| EVE | 0.4483 | 0.2167 | 0.2921 | 60 |
+| ART | 0.2979 | 0.1628 | 0.2105 | 86 |
+| Micro avg | 0.8126 | 0.8077 | 0.8102 | 22,386 |
+| Macro avg | 0.6840 | 0.5788 | 0.6141 | 22,386 |
+
+ART, EVE and NAT have very few test examples, so treat their scores as rough indications.
+
+### Truecaser and gazetteer
+
+| Configuration | Entity micro F1 | Shipped |
+| --- | --- | --- |
+| Original casing, no truecaser | 0.8111 | No |
+| Original casing + truecaser | 0.8102 | Yes |
+| Original casing + name gazetteer | 0.8005 | No |
+| Lowercase input, no truecaser | 0.3175 | No |
+| Lowercase input + truecaser | 0.7663 | Yes |
+
+The truecaser costs 0.0009 micro F1 on normally cased text and raises lowercase input from 0.3175 to 0.7663. The name gazetteer relabelled 318 tokens as PER and only 23 were correct, so it was rejected and stays off.
+
+### Reproduce the numbers
+
+```bash
+pip install sklearn-crfsuite seqeval pandas scikit-learn nltk python-crfsuite
+python src/ner/train_crf.py --baseline
+python src/ner/eval_crf.py --model models/crf.crfsuite --baseline --truecase
+python scripts/build_truecase_lexicon.py
+```
+
+`train_crf.py` scores on gold tokens and POS tags. `eval_crf.py` scores the real serving path and is the number that reflects the live demo.
+
+## Error analysis
+
+The most frequent span confusions, from `scripts/error_analysis.py`:
+
+| Gold | Predicted | Count |
+| --- | --- | --- |
+| ORG | GEO | 475 |
+| PER | PER (span boundary) | 370 |
+| GPE | ORG | 312 |
+| O | ORG | 304 |
+| GPE | GEO | 302 |
+
+Most mistakes sit between place and organization types. A name such as U.S. or Pakistani can be a place, a government or a group, and the CRF context window is often too narrow to decide.
+
+## Recent changes and open issues
+
+After the main evaluation, three changes were made to the serving code for names the model never saw:
+
+1. An unseen first name is relabelled PER when a person verb follows it (for example "Mona works at ...").
+2. Known names written in lowercase inside a mixed-case sentence are capitalized (microsoft, sudan).
+3. The same restore rule covers two-word names (united nations, new york).
+
+All three were checked on hand-written sentences only. None has been scored on the 9,592-sentence test split, so the 0.8102 figure should be re-run before final submission:
+
+```bash
+python src/ner/eval_crf.py --model models/crf.crfsuite --baseline --truecase --context-names
+```
+
+Known limitations:
+
+- Person names not in the training data are often labelled as places (for example Rania).
+- Some well-known names are mislabelled (Putin as ORG, Amazon as GEO).
+- The restore rule can capitalize ordinary phrases that appear in the lexicon (public affairs).
+- Arabic-script input is rejected. The Arabic name list only covers Latin spellings.
+
+The results do not show that the system works on any English text. It was trained and tested on one corpus, covers eight fixed types, and its rare classes are weak.
+
+## Training pipeline and Streamlit app
+
+Full training (BiLSTM, DistilBERT) and the original Streamlit demo need the training dependencies:
 
 ```bash
 pip install -r requirements-train.txt
 python -m spacy download en_core_web_sm
 python src/ner/ner_pipeline.py
-```
-
-## Reproduce the numbers
-
-Place `ner_dataset.csv` in the repository root before running these commands. The file is gitignored; it is the Kaggle **"Annotated Corpus for Named Entity Recognition"** (GMB) dataset.
-
-```bash
-pip install sklearn-crfsuite seqeval pandas scikit-learn nltk python-crfsuite
-python src/ner/train_crf.py --baseline
-python src/ner/eval_crf.py --model models/crf_baseline.crfsuite --baseline
-python src/ner/train_crf.py
-python src/ner/eval_crf.py --model models/crf.crfsuite
-```
-
-`src/ner/train_crf.py` scores on the dataset's own tokens and POS tags. `src/ner/eval_crf.py` scores the real serving path using the NLTK tokenizer and POS tagger; its second number is the one that reflects the live demo.
-
-## Results
-
-The serving-path results below use the same 9,592-sentence test split as the training evaluation. Serving-path scores include NLTK tokenization and POS tagging. The selective truecaser uses casing statistics from the training split plus a conservative unseen-first-name fallback. The training-path row is from `metrics/crf.json` and evaluates gold GMB tokens and POS tags, so it is not directly comparable to the raw-text serving scores.
-
-| Run | Command | Token accuracy | Entity micro F1 | PER F1 | Shipped? |
-| --- | --- | ---: | ---: | ---: | :---: |
-| Serving-path baseline | `python src/ner/eval_crf.py --model models/crf.crfsuite --baseline` | 0.9665 | 0.8111 | 0.7493 | no (pre-truecase) |
-| Serving-path + selective truecaser (original casing) | `python src/ner/eval_crf.py --model models/crf.crfsuite --baseline --truecase` | 0.9662 | 0.8102 | 0.7469 | yes |
-| Serving-path lowercase (without truecaser) | `python src/ner/eval_crf.py --model models/crf.crfsuite --baseline --lowercase` | 0.8732 | 0.3175 | 0.1181 | no |
-| Serving-path lowercase (+ selective truecaser) | `python src/ner/eval_crf.py --model models/crf.crfsuite --baseline --lowercase --truecase` | 0.9528 | 0.7663 | 0.6684 | yes |
-| Serving-path + name gazetteer | `python src/ner/eval_crf.py --model models/crf.crfsuite --baseline --name-gazetteer` | 0.9654 | 0.8005 | 0.7200 | no |
-| Training-path evaluation (extended features) | historical run, model no longer in repo | 0.9717 | 0.8463 | 0.7771 | n/a |
-
-The baseline and gazetteer evaluations were run on 2026-12-09; the truecasing evaluations were run on 2026-12-12. The chart compares the baseline with the rejected name-gazetteer variant, using `metrics/serving_crf.json` and `metrics/serving_crf_gazetteer.json` via `scripts/plot_f1.py`.
-
-![Entity F1 by type](figures/f1_by_type.png)
-
-The optional gazetteer is an untrained post-processing layer in `src/ner/gazetteer.py`: it upgrades eligible single-token GEO/GPE/ORG/ART spans to PER using the NLTK names corpus plus Latin-spelled Arabic names in `data/arabic_first_names.txt`, excluding names in `data/name_stoplist.txt`; `scripts/build_first_names.py` builds `data/first_names.txt`. It upgraded 318 gold-aligned tokens, only 23 correctly, and both entity micro F1 and PER F1 fell, so it is rejected and stays off.
-
-The shipped system is the baseline CRF with `USE_EXTENDED_FEATURES = False` and `USE_NAME_GAZETTEER = False`. `USE_CONTEXT_NAMES = True` relabels an unseen first name as PER only when a person verb follows it (for example "Mona works"); this rule is not yet measured on the test set. Outside that case, a first name the model never saw in training is often labelled as a place or organization; this remains a known limitation. Arabic-script input is rejected by the English-only API, so the Arabic name list covers Latin spellings. The extended-feature serving-path row is omitted because its trained model is no longer available to reproduce; the remaining extended metrics are for the training path only.
-
-To rebuild the selective truecase lexicon after placing `ner_dataset.csv` in the repository root, run `python scripts/build_truecase_lexicon.py`. The generated lexicon is checked in, so it is not needed for normal deployment setup.
-
-## Error analysis
-
-`scripts/error_analysis.py` reuses the test split, NLTK tokenization, and alignment from `src/ner/eval_crf.py`. These examples are copied from its `--limit 20 --confusions` output.
-
-- **Sentence:** Rice spoke to reporters aboard Air Force One Sunday as she accompanied President Bush home from a trip to the Middle East .  
-  **Gold span:** TIM "Sunday"  
-  **Predicted span:** TIM "One Sunday"  
-  **Likely cause:** The model may have included the aircraft name's final word in the time span.
-
-- **Sentence:** Pakistani President Pervez Musharraf has dismissed opposition protests over the suspension of the country 's top judge , saying his critics are trying to politicize a constitutional and judicial issue .  
-  **Gold span:** GPE "Pakistani"  
-  **Predicted span:** ORG "Pakistani"  
-  **Likely cause:** The capitalized demonym may have been read as the start of an organization name.
-
-- **Sentence:** Mr. Medvedev and U.S. President Barack Obama signed the treaty last month in the Czech capital , Prague .  
-  **Gold span:** ORG "U.S."  
-  **Predicted span:** GEO "U.S."  
-  **Likely cause:** The abbreviation may have been confused with a geographic name.
-
-- **Sentence:** When the Peasant rose in pursuit , the Eagle let the bundle fall again .  
-  **Gold span:** none  
-  **Predicted span:** ORG "Eagle"  
-  **Likely cause:** Capitalization after an article may have led the model to treat a common noun as an organization.
-
-- **Sentence:** Xinhua said a tip to police prompted an investigation of Mr. Li that began shortly after the successful launch of the Shenzhou Five rocket in October of 2003 .  
-  **Gold span:** ORG "Shenzhou"  
-  **Predicted span:** ORG "Shenzhou Five"  
-  **Likely cause:** The model may have absorbed the following title-case token into the organization span.
-
-Top span-level confusion pairs from the same run:
-
-| Gold type | Predicted type | Count |
-| --- | --- | ---: |
-| ORG | GEO | 475 |
-| PER | PER | 370 |
-| GPE | ORG | 312 |
-| O | ORG | 304 |
-| GPE | GEO | 302 |
-
-PER → PER entries are span-boundary errors, not type errors.
-
-## CRF Tokenization and POS Tags
-
-The CRF was trained on `ner_dataset.csv` Penn Treebank POS tags (`NNP`, `NN`, `IN`). The live API uses NLTK's `word_tokenize` and `pos_tag` to produce those token and POS inputs, and predicts each sentence independently so CRF context does not cross sentence boundaries.
-
-Example predictions from the live API:
-
-- `"Barack Obama visited Cairo in May and met officials from the United Nations."` -> `Barack Obama` (`PER`), `Cairo` (`GEO`), `May` (`TIM`), `United Nations` (`ORG`)
-- `"Mona works at Microsoft in London since January."` -> Local API result verified with the existing model: `Mona` (`GEO`), `Microsoft` (`ORG`), `London` (`GEO`), `January` (`TIM`; leading `since` excluded from the entity span)
-- `"The European Union summit in Brussels discussed climate change policies."` -> `European Union` (`ORG`), `Brussels` (`GEO`)
-
-## Streamlit App (`src/ner/app.py`)
-
-The original Streamlit demo is available for local analysis. Install the training dependencies and spaCy English model first:
-
-```bash
-pip install -r requirements-train.txt
-python -m spacy download en_core_web_sm
 streamlit run src/ner/app.py
 ```
 
-The tracked CRF model can run in the demo. The BiLSTM and DistilBERT artifacts are generated locally by `python src/ner/ner_pipeline.py`; DistilBERT fine-tuning runs only when CUDA is available.
+DistilBERT fine-tuning runs only when CUDA is available.
+
+## Deploy on Vercel
+
+Import the repository in Vercel and deploy with the checked-in `vercel.json`. It builds the Vite front end and packages `api/predict.py` with the CRF model and the English NLTK resources. `.python-version` pins Python 3.12 and `requirements.txt` holds inference dependencies only. Leave `VITE_API_URL` unset for a same-origin deployment. After deploying, open `/api/predict` to check the health response.
+
+## References
+
+1. Kaggle. Annotated Corpus for Named Entity Recognition (Groningen Meaning Bank)
+2. sklearn-crfsuite and python-crfsuite
+3. seqeval
+4. NLTK
